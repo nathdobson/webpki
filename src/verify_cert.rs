@@ -14,7 +14,7 @@
 
 use core::default::Default;
 use core::ops::ControlFlow;
-
+use log::warn;
 use crate::{
     cert::{Cert, EndEntityOrCa},
     der, public_values_eq, signed_data, subject_name, time, CertRevocationList, Error,
@@ -68,6 +68,7 @@ fn build_chain_inner(
         |trust_anchor: &TrustAnchor| {
             let trust_anchor_subject = untrusted::Input::from(trust_anchor.subject);
             if !public_values_eq(cert.issuer, trust_anchor_subject) {
+                warn!("{:?} does not match {:?}",cert.issuer.as_slice_less_safe(), trust_anchor_subject.as_slice_less_safe());
                 return Err(Error::UnknownIssuer.into());
             }
 
@@ -102,6 +103,7 @@ fn build_chain_inner(
             Cert::from_der(untrusted::Input::from(cert_der), EndEntityOrCa::Ca(cert))?;
 
         if !public_values_eq(potential_issuer.subject, cert.issuer) {
+            warn!("{:?} does not match {:?}",potential_issuer.subject.as_slice_less_safe(), cert.issuer.as_slice_less_safe());
             return Err(Error::UnknownIssuer.into());
         }
 
@@ -111,6 +113,8 @@ fn build_chain_inner(
             if public_values_eq(potential_issuer.spki.value(), prev.spki.value())
                 && public_values_eq(potential_issuer.subject, prev.subject)
             {
+                warn!("{:?} does not match {:?}",potential_issuer.spki.value().as_slice_less_safe(), prev.spki.value().as_slice_less_safe());
+                warn!("{:?} does not match {:?}",potential_issuer.subject.as_slice_less_safe(), prev.subject.as_slice_less_safe());
                 return Err(Error::UnknownIssuer.into());
             }
             match &prev.ee_or_ca {

@@ -33,7 +33,8 @@
     clippy::single_match,
     clippy::single_match_else,
     clippy::type_complexity,
-    clippy::upper_case_acronyms
+    clippy::upper_case_acronyms,
+    dead_code,
 )]
 // Enable documentation for all features on docs.rs
 #![cfg_attr(docsrs, feature(doc_cfg))]
@@ -82,9 +83,12 @@ pub use {
     verify_cert::KeyUsage,
 };
 
+#[cfg(feature="std")]
+pub use crl::OwnedCertRevocationList;
+
 #[cfg(feature = "alloc")]
 pub use {
-    crl::{OwnedCertRevocationList, OwnedRevokedCert},
+    crl::{ OwnedRevokedCert},
     signed_data::{
         RSA_PKCS1_2048_8192_SHA256, RSA_PKCS1_2048_8192_SHA384, RSA_PKCS1_2048_8192_SHA512,
         RSA_PKCS1_3072_8192_SHA384, RSA_PSS_2048_8192_SHA256_LEGACY_KEY,

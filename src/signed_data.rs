@@ -18,6 +18,8 @@ use ring::signature;
 
 #[cfg(feature = "alloc")]
 use alloc::vec::Vec;
+use core::fmt::Debug;
+use log::error;
 
 /// X.509 certificates and related items that are signed are almost always
 /// encoded in the format "tbs||signatureAlgorithm||signature". This structure
@@ -203,6 +205,10 @@ pub(crate) fn verify_signed_data(
     if found_signature_alg_match {
         Err(Error::UnsupportedSignatureAlgorithmForPublicKey)
     } else {
+        error!(
+            "None of the supported algorithms ({:?}) matches {:?}",
+            supported_algorithms, signed_data.algorithm.as_slice_less_safe()
+        );
         Err(Error::UnsupportedSignatureAlgorithm)
     }
 }
@@ -251,6 +257,7 @@ impl<'a> SubjectPublicKeyInfo<'a> {
 }
 
 /// A signature algorithm.
+#[derive(Debug)]
 pub struct SignatureAlgorithm {
     public_key_alg_id: AlgorithmIdentifier,
     signature_alg_id: AlgorithmIdentifier,
@@ -373,6 +380,12 @@ pub static ED25519: SignatureAlgorithm = SignatureAlgorithm {
 
 struct AlgorithmIdentifier {
     asn1_id_value: untrusted::Input<'static>,
+}
+
+impl Debug for AlgorithmIdentifier {
+    fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+        write!(f, "{:?}", self.asn1_id_value.as_slice_less_safe())
+    }
 }
 
 impl AlgorithmIdentifier {

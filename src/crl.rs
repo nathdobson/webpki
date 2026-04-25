@@ -12,6 +12,8 @@
 // ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 // OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
+#[cfg(feature = "alloc")]
+use alloc::vec::Vec;
 use crate::cert::lenient_certificate_serial_number;
 use crate::der::Tag;
 use crate::signed_data::{self, SignedData};
@@ -19,7 +21,7 @@ use crate::verify_cert::Budget;
 use crate::x509::{remember_extension, set_extension_once, Extension};
 use crate::{der, public_values_eq, Error, SignatureAlgorithm, Time};
 
-#[cfg(feature = "alloc")]
+#[cfg(feature = "std")]
 use std::collections::HashMap;
 
 use private::Sealed;
@@ -35,7 +37,7 @@ pub trait CertRevocationList: Sealed {
 
     /// Try to find a revoked certificate in the CRL by DER encoded serial number. This
     /// may yield an error if the CRL has malformed revoked certificates.
-    fn find_serial(&self, serial: &[u8]) -> Result<Option<BorrowedRevokedCert>, Error>;
+    fn find_serial(&self, serial: &[u8]) -> Result<Option<BorrowedRevokedCert<'_>>, Error>;
 
     /// Verify the CRL signature using the issuer's subject public key information (SPKI)
     /// and a list of supported signature algorithms.
@@ -49,7 +51,7 @@ pub trait CertRevocationList: Sealed {
 /// Owned representation of a RFC 5280[^1] profile Certificate Revocation List (CRL).
 ///
 /// [^1]: <https://www.rfc-editor.org/rfc/rfc5280#section-5>
-#[cfg(feature = "alloc")]
+#[cfg(feature = "std")]
 #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 #[allow(dead_code)] // we parse some fields we don't expose now, but may choose to expose in the future.
 #[derive(Debug, Clone)]
@@ -63,10 +65,10 @@ pub struct OwnedCertRevocationList {
     signed_data: signed_data::OwnedSignedData,
 }
 
-#[cfg(feature = "alloc")]
+#[cfg(feature = "std")]
 impl Sealed for OwnedCertRevocationList {}
 
-#[cfg(feature = "alloc")]
+#[cfg(feature = "std")]
 impl CertRevocationList for OwnedCertRevocationList {
     fn issuer(&self) -> &[u8] {
         &self.issuer
@@ -234,7 +236,7 @@ impl<'a> BorrowedCertRevocationList<'a> {
 
     /// Convert the CRL to an [`OwnedCertRevocationList`]. This may error if any of the revoked
     /// certificates in the CRL are malformed or contain unsupported features.
-    #[cfg(feature = "alloc")]
+    #[cfg(feature = "std")]
     #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
     pub fn to_owned(&self) -> Result<OwnedCertRevocationList, Error> {
         // Parse and collect the CRL's revoked cert entries, ensuring there are no errors. With
@@ -312,7 +314,7 @@ impl CertRevocationList for BorrowedCertRevocationList<'_> {
         self.issuer.as_slice_less_safe()
     }
 
-    fn find_serial(&self, serial: &[u8]) -> Result<Option<BorrowedRevokedCert>, Error> {
+    fn find_serial(&self, serial: &[u8]) -> Result<Option<BorrowedRevokedCert<'_>>, Error> {
         for revoked_cert_result in self {
             match revoked_cert_result {
                 Err(e) => return Err(e),
@@ -395,7 +397,7 @@ pub struct OwnedRevokedCert {
 #[cfg(feature = "alloc")]
 impl OwnedRevokedCert {
     /// Convert the owned representation of this revoked cert to a borrowed version.
-    pub fn borrow(&self) -> BorrowedRevokedCert {
+    pub fn borrow(&self) -> BorrowedRevokedCert<'_> {
         BorrowedRevokedCert {
             serial_number: &self.serial_number,
             revocation_date: self.revocation_date,
